@@ -1,19 +1,19 @@
 dependencies:
   ../tqtc-qtbase:
-    ref: 3e8c1f2e456cef9e4a9f711e96caa11b2cd430b6
+    ref: 19b0ee059747121e4d145211346ddb54f28849a5
     required: true
   ../tqtc-qtdeclarative:
-    ref: f4d8f60985869e3b7e54e09e2e0a2b664d503b72
+    ref: dca4fe35e451eb27d0074c4c54202c3f48b7ac80
     required: true
   ../tqtc-qtdltlogging:
-    ref: b32f026e70df0718449c667c3b9c8024cd68ede4
+    ref: 60f25e7e9000f79ab73e5da659416ab8b36ce2e4
     required: false
   ../tqtc-qthttpserver:
-    ref: 1dd2b956be99e2479cb0ec9416f03cfcf9eb8abc
+    ref: 77f563794a4767d5d41a7328d8715c298fcde71b
     required: false
   ../tqtc-qttools:
-    ref: 2ed89caa66fcf1c81c4b447d5a35d80d39da780a
+    ref: d771c5e0aeedf9875eaeacec0917f5e663cb605b
     required: false
   ../tqtc-qtwayland:
-    ref: 8b8e2b6a11a1bac151a287387e9a4e32c6c39fe4
+    ref: cca960a507c16656dd49e327e0dfa93384f00f60
     required: false

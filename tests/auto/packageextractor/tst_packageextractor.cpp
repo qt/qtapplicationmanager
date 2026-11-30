@@ -57,6 +57,7 @@ private Q_SLOTS:
     void extendedAttributes();
     void allowedExtendedAttributes_data();
     void allowedExtendedAttributes();
+    void modeBeforeExtendedAttributes();
 
     void createAndExtractDigest_data();
     void createAndExtractDigest();
@@ -457,6 +458,53 @@ void tst_PackageExtractor::allowedExtendedAttributes()
             QCOMPARE((size >= 0), expected.contains(name));
         }
     }
+#endif
+}
+
+void tst_PackageExtractor::modeBeforeExtendedAttributes()
+{
+#if !defined(Q_OS_LINUX)
+    QSKIP("Extended attributes are only supported on Linux");
+#else
+    QTemporaryDir sourceDir;
+    QVERIFY(sourceDir.isValid());
+    QDir src(sourceDir.path());
+    createFile(src.filePath(u"exec"_s), "content");
+    createFile(src.filePath(u"plain"_s), "content");
+    QVERIFY(QFile::setPermissions(src.filePath(u"exec"_s),
+                                  QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+
+    for (const QString &name : { u"exec"_s, u"plain"_s }) {
+        if (::setxattr(QFile::encodeName(src.filePath(name)).constData(), "user.am-test", "value", 5, 0) != 0)
+            QSKIP("The filesystem does not support user extended attributes");
+    }
+
+    auto package = createPackage(src, { u"exec"_s, u"plain"_s }, true /*extendedAttributes*/, 0,
+                                 { "user.am-test"_ba });
+
+    QMap<QString, mode_t> modesAtCallback;
+    PackageExtractor extractor(QUrl::fromLocalFile(package->fileName()), m_extractDir->path());
+    extractor.setExtendedAttributeCallback([&](const QString &file, QByteArrayView name, QByteArrayView value) {
+        struct stat st;
+        if (::stat(QFile::encodeName(file).constData(), &st) != 0)
+            throw Exception(errno, "stat failed for '%1'").arg(file);
+        modesAtCallback.insert(file, st.st_mode & 07777);
+        if (::setxattr(QFile::encodeName(file).constData(), name.toByteArray().constData(),
+                       value.data(), size_t(value.size()), 0) != 0)
+            throw Exception(errno, "setxattr failed for '%1'").arg(file);
+    });
+    QVERIFY2(extractor.extract(), qPrintable(extractor.errorString()));
+
+    QDir dest(m_extractDir->path());
+    QCOMPARE(modesAtCallback.size(), 2);
+    QCOMPARE(modesAtCallback.value(dest.filePath(u"exec"_s)), mode_t(0740));
+    QCOMPARE(modesAtCallback.value(dest.filePath(u"plain"_s)), mode_t(0640));
+
+    struct stat st;
+    QCOMPARE(::stat(QFile::encodeName(dest.filePath(u"exec"_s)).constData(), &st), 0);
+    QCOMPARE(mode_t(st.st_mode & 07777), mode_t(0740));
+    QCOMPARE(::stat(QFile::encodeName(dest.filePath(u"plain"_s)).constData(), &st), 0);
+    QCOMPARE(mode_t(st.st_mode & 07777), mode_t(0640));
 #endif
 }
 

@@ -372,13 +372,20 @@ void PackageExtractorPrivate::extract()
                 } else { // PackageEntry_File
                     f.setFileName(m_destinationPath + entryPath);
                     QFile::OpenMode openMode = QFile::WriteOnly | QFile::NewOnly;
+                    bool modeIsFinal = false;
 
                     if (m_report.includeExtendedAttributes()) {
 #if defined(Q_OS_LINUX)
-                        // we need to mknod first, otherwise "security.*" xattrs don't work correctly
-                        if (::mknod(qPrintable(f.fileName()), S_IFREG | S_IRUSR | S_IWUSR | S_IRGRP, 0) != 0)
+                        // we need to mknod first, otherwise "security.*" xattrs don't work correctly.
+                        // The mode has to be final before that: a valid security.evm makes it immutable
+                        const mode_t finalMode = S_IRUSR | S_IWUSR | S_IRGRP | ((entryMode & S_IEXEC) ? S_IXUSR : 0);
+                        if (::mknod(qPrintable(f.fileName()), S_IFREG | finalMode, 0) != 0)
                             throw Exception(errno, "could not create inode for file '%1'").arg(f.fileName());
+                        // mknod applies the umask
+                        if (::chmod(qPrintable(f.fileName()), finalMode) != 0)
+                            throw Exception(errno, "could not set the mode of file '%1' before extracting its extended attributes").arg(f.fileName());
                         openMode = QFile::WriteOnly; // the inode exists now
+                        modeIsFinal = true;
 #endif
                         extractExtendedAttributes();
                     }
@@ -386,7 +393,7 @@ void PackageExtractorPrivate::extract()
                     if (!f.open(openMode))
                         throw Exception(f, "could not create file");
 
-                    if (entryMode & S_IEXEC)
+                    if (!modeIsFinal && (entryMode & S_IEXEC))
                         f.setPermissions(f.permissions() | QFile::ExeUser);
                 }
 

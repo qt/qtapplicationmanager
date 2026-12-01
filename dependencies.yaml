@@ -1,19 +1,19 @@
 dependencies:
   ../qtbase:
-    ref: 2cf99c812055b1c74bc7f4fa696d6c5a5ac4bb54
+    ref: 07ad4374886fb5527883fe2da9a757cf35d880b6
     required: true
   ../qtdeclarative:
-    ref: 621f583b34da6c26ec823893cdfb703481d59caa
+    ref: 92b2e1e2ba87cfb8910e18f4f56409a9a22df0be
     required: true
   ../qtdltlogging:
-    ref: af12582757b6d786ed2e02eb9be33995e66b39ef
+    ref: f837bcb21b967229b0bcba8abf9bbb4996d611f8
     required: false
   ../qthttpserver:
-    ref: db03199206988c23346a91f70c562f9cff9a2cc4
+    ref: c89f0c2b7c4ba3fcff09ae2666c36dec4d09ae69
     required: false
   ../qttools:
-    ref: e7199c05e15d4bcca1d6a4a0723876768f05d9c8
+    ref: c77b116d554764e45670b607545468744e442e02
     required: false
   ../qtwayland:
-    ref: c42148724cc703ec6500c9f8f4013fa410988240
+    ref: 25daf6c62004ac4ec966229168aebe43685703a2
     required: false

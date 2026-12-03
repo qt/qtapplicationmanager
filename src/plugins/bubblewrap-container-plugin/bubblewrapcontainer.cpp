@@ -680,14 +680,17 @@ bool BubblewrapContainer::start(const QStringList &arguments, const QMap<QString
     auto *sn = new QSocketNotifier(m_statusPipeFd[0], QSocketNotifier::Read, this);
     connect(sn, &QSocketNotifier::activated, this, [this, sn](int pipeFd) {
         do {
+            Q_ASSERT(pipeFd == m_statusPipeFd[0]);
+
             std::array<char, 1024> buffer;
             qsizetype bytesRead = qt_safe_read(pipeFd, buffer.data(), buffer.size());
 
             if (bytesRead <= 0) {
                 // eof or hard error
                 if ((bytesRead == 0) || (errno != EAGAIN)) {
-                    qt_safe_close(pipeFd);
                     sn->setEnabled(false);
+                    qt_safe_close(m_statusPipeFd[0]);
+                    m_statusPipeFd[0] = -1;
                 }
                 break;
             }

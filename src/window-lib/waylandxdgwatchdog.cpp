@@ -81,6 +81,7 @@ void WaylandXdgWatchdog::setTimeouts(std::chrono::milliseconds checkInterval,
         qCWarning(LogWatchdog).nospace()
             << "Wayland client warning timeout (" << m_warnTimeout
             << ") is greater than kill timeout (" << m_killTimeout << ")";
+        m_warnTimeout = 0ms;
     }
 }
 

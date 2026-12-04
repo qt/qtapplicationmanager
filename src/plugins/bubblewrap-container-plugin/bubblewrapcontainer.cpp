@@ -515,13 +515,16 @@ bool BubblewrapContainer::start(const QStringList &arguments, const QMap<QString
     // parse the actual socket file name from the DBus specification
     // This could be moved into a helper class
     QByteArray dbusSessionBusAddress = qgetenv("DBUS_SESSION_BUS_ADDRESS");
-    QString sessionBusSocket = QString::fromLocal8Bit(dbusSessionBusAddress);
-    sessionBusSocket = sessionBusSocket.mid(sessionBusSocket.indexOf(u'=') + 1);
-    sessionBusSocket = sessionBusSocket.left(sessionBusSocket.indexOf(u','));
-    QFileInfo sessionBusInfo(sessionBusSocket);
-    if (!sessionBusInfo.exists()) {
-        qCWarning(lcBwrap) << "session dbus socket doesn't exist: " << sessionBusInfo.absoluteFilePath();
-        return false;
+    if (!dbusSessionBusAddress.isEmpty()) {
+        QString sessionBusSocket = QString::fromLocal8Bit(dbusSessionBusAddress);
+        sessionBusSocket = sessionBusSocket.mid(sessionBusSocket.indexOf(u'=') + 1);
+        sessionBusSocket = sessionBusSocket.left(sessionBusSocket.indexOf(u','));
+        QFileInfo sessionBusInfo(sessionBusSocket);
+        if (!sessionBusInfo.exists()) {
+            qCWarning(lcBwrap) << "session dbus socket doesn't exist: " << sessionBusInfo.absoluteFilePath();
+            return false;
+        }
+        bwrapCommand += { u"--ro-bind"_s, sessionBusInfo.absoluteFilePath(), sessionBusInfo.absoluteFilePath() };
     }
 
     // parse the wayland socket name from wayland env variables
@@ -536,7 +539,6 @@ bool BubblewrapContainer::start(const QStringList &arguments, const QMap<QString
 
     // export all additional sockets and the actual appliaction
     bwrapCommand += { u"--ro-bind"_s, dbusP2PInfo.absoluteFilePath(), dbusP2PInfo.absoluteFilePath() };
-    bwrapCommand += { u"--ro-bind"_s, sessionBusInfo.absoluteFilePath(), sessionBusInfo.absoluteFilePath() };
     bwrapCommand += { u"--ro-bind"_s, waylandDisplayInfo.absoluteFilePath(), waylandDisplayInfo.absoluteFilePath() };
 
     // If the hostPath exists we can mount it directly.

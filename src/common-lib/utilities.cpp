@@ -26,6 +26,9 @@
 #if defined(Q_OS_LINUX)
 #  include <sys/syscall.h>
 #  include <sys/statfs.h>
+#  ifndef SYS_pidfd_open
+#    define SYS_pidfd_open 434
+#  endif
 #endif
 #if defined(Q_OS_WIN)
 #  include <windows.h>

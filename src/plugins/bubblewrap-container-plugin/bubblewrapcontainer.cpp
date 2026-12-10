@@ -18,6 +18,9 @@
 
 #if defined(Q_OS_LINUX)
 #  include <sys/syscall.h>
+#  ifndef SYS_pidfd_open
+#    define SYS_pidfd_open 434
+#  endif
 #endif
 
 #include <unistd.h>

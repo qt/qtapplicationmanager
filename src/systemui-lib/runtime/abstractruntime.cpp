@@ -10,6 +10,9 @@
 #if defined(Q_OS_LINUX)
 #  include <sys/stat.h>
 #  include <sys/syscall.h>
+#  ifndef SYS_pidfd_open
+#    define SYS_pidfd_open 434
+#  endif
 #  include <unistd.h>
 #endif
 

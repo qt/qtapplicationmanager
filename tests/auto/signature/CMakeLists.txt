@@ -20,6 +20,9 @@ qt_internal_add_test(tst_signature
         signature-legacy-sha1.p7
         signature-embedded-intermediate.p7
         signature-attached.p7
+        signature-mldsa65-openssl.p7
+        signing-mldsa65.p12
+        verifying-mldsa65.crt
         signing-no-key.p12
         signing.p12
         signing-narrow.p12

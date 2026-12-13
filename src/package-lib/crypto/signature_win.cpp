@@ -261,7 +261,11 @@ QByteArray SignaturePrivate::create(const QByteArray &signingCertificatePkcs12,
     cmsParams.cbSize = sizeof(cmsParams);
     cmsParams.dwMsgEncodingType = X509_ASN_ENCODING | PKCS_7_ASN_ENCODING;
     cmsParams.pSigningCert = signCerts.first();
-    cmsParams.HashAlgorithm.pszObjId = (LPSTR) szOID_NIST_sha256;
+    // Same as OpenSSL: SHA-256 for RSA and EC keys, SHA-512 for all others (e.g. ML-DSA)
+    const char *keyAlgorithm = signCerts.first()->pCertInfo->SubjectPublicKeyInfo.Algorithm.pszObjId;
+    const bool isRsaOrEc = keyAlgorithm && ((qstrcmp(keyAlgorithm, szOID_RSA_RSA) == 0)
+                                            || (qstrcmp(keyAlgorithm, szOID_ECC_PUBLIC_KEY) == 0));
+    cmsParams.HashAlgorithm.pszObjId = (LPSTR) (isRsaOrEc ? szOID_NIST_sha256 : szOID_NIST_sha512);
     cmsParams.cMsgCert = allCerts.size();
     cmsParams.rgpMsgCert = allCerts.data();
     cmsParams.dwFlags = CRYPT_MESSAGE_SILENT_KEYSET_FLAG;

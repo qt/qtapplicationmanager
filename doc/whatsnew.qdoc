@@ -117,6 +117,15 @@ This release refines several of the security mechanisms that were introduced in 
     \l{minimum certificate version}{minimum version} stays at 6.12, as the binding is optional.
 \endlist
 
+\section2 Qt ApplicationManager 6.12.2
+
+\list
+\li Packages can be signed with post-quantum ML-DSA (FIPS 204) certificates, if the platform's
+    crypto library supports them: OpenSSL 3.5 or newer on Linux, and CryptoAPI on Windows 11 24H2
+    and Windows Server 2025 with the November 2025 update or newer. The LibreSSL shipped with macOS
+    does not support ML-DSA.
+\endlist
+
 
 \section1 Qt ApplicationManager 6.11
 

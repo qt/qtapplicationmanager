@@ -41,6 +41,8 @@ set(TEST_DATA_FILES
     certificates/openssl-dev-bound.cnf
     certificates/openssl-dev-pkgidonly.cnf
     certificates/openssl-dev-ca.cnf
+    certificates/openssl-pq-root-ca.cnf
+    certificates/openssl-pq-dev-ca.cnf
     certificates/openssl-store.cnf
     certificates/openssl-store-611.cnf
     certificates/openssl-store-ca.cnf

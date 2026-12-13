@@ -1,0 +1,62 @@
+HOME            = .
+RANDFILE        = $ENV::HOME/.rnd
+
+####################################################################
+[ ca ]
+default_ca  = CA_default        # The default ca section
+
+[ CA_default ]
+
+default_days    = 3650          # how long to certify for
+default_crl_days= 30            # how long before next CRL
+default_md      = default       # ML-DSA has a fixed internal digest
+preserve        = no            # keep passed DN ordering
+
+x509_extensions = root_ca_extensions # The extensions to add to the cert
+
+email_in_dn = no                # Don't concat the email in the DN
+copy_extensions = copy          # Required to copy SANs from CSR to cert
+
+base_dir    = ./pq-root-ca
+certificate = $base_dir/pq-root-ca.crt      # The CA certifcate
+private_key = $base_dir/pq-root-ca-priv.key # The CA private key
+new_certs_dir = $base_dir/new-certs         # Location for new certs after signing
+database    = $base_dir/index.txt           # Database index file
+serial      = $base_dir/serial.txt          # The current serial number
+crlnumber   = $base_dir/crlnumber.txt
+crl         = $base_dir/pq-root-ca.crl
+
+unique_subject  = no                # allow re-signing leaves with the same subject
+
+####################################################################
+[ req ]
+prompt              = no
+distinguished_name  = root_ca_distinguished_name
+x509_extensions     = root_ca_extensions
+string_mask         = utf8only
+
+####################################################################
+[ root_ca_distinguished_name ]
+C = DE
+O = Pelagicore AG
+OU = IT
+CN = Pelagicore PQ ROOT CA
+emailAddress = info@pelagicore.com
+
+####################################################################
+[ root_ca_extensions ]
+
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid:always, issuer
+basicConstraints = critical, CA:true
+keyUsage = keyCertSign, cRLSign
+
+####################################################################
+[ signing_policy ]
+countryName             = optional
+stateOrProvinceName     = optional
+localityName            = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional

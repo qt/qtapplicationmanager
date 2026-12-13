@@ -40,6 +40,7 @@ static QT_AM_LIBCRYPTO_FUNCTION(ASN1_STRING_length, int (*)(const void *), 0);
 QLibrary *LibCryptoFunctionBase::s_library = nullptr;
 bool LibCryptoFunctionBase::s_isMacOSLibreSSL = false;
 bool LibCryptoFunctionBase::s_hasCms = false;
+unsigned long LibCryptoFunctionBase::s_version = 0;
 
 void LibCryptoFunctionBase::initialize()
 {
@@ -51,6 +52,12 @@ bool LibCryptoFunctionBase::hasCms()
 {
     initialize();
     return s_hasCms;
+}
+
+unsigned long LibCryptoFunctionBase::version()
+{
+    initialize();
+    return s_version;
 }
 
 void LibCryptoFunctionBase::loadLibCrypto()
@@ -109,6 +116,7 @@ void LibCryptoFunctionBase::loadLibCrypto()
             }
             // resolved directly: a missing symbol is not an error here (no-cms builds)
             s_hasCms = (s_library->resolve("CMS_verify") != nullptr);
+            s_version = version;
             return;
 
         } else if (version == LibreSslVersion) {

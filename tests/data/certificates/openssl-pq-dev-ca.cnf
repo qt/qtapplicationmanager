@@ -1,0 +1,78 @@
+HOME            = .
+RANDFILE        = $ENV::HOME/.rnd
+
+
+####################################################################
+[ ca ]
+default_ca  = CA_default        # The default ca section
+
+[ CA_default ]
+
+default_days    = 3650          # how long to certify for
+default_crl_days= 30            # how long before next CRL
+default_md      = default       # ML-DSA has a fixed internal digest
+preserve        = no            # keep passed DN ordering
+
+x509_extensions = dev_ca_extensions # The extensions to add to the cert
+
+email_in_dn = no                # Don't concat the email in the DN
+copy_extensions = copy          # Required to copy SANs from CSR to cert
+
+base_dir    = ./pq-dev-ca
+certificate = $base_dir/pq-dev-ca.crt      # The CA certifcate
+private_key = $base_dir/pq-dev-ca-priv.key # The CA private key
+new_certs_dir = $base_dir/new-certs        # Location for new certs after signing
+database    = $base_dir/index.txt          # Database index file
+serial      = $base_dir/serial.txt         # The current serial number
+crlnumber   = $base_dir/crlnumber.txt
+crl         = $base_dir/pq-dev-ca.crl
+
+unique_subject  = no                # allow re-signing leaves with the same subject
+                                    # when the script is re-run against a preserved CA
+####################################################################
+[ req ]
+prompt              = no
+distinguished_name  = dev_ca_distinguished_name
+req_extensions      = dev_ca_req_extensions
+string_mask         = utf8only
+
+####################################################################
+[ dev_ca_distinguished_name ]
+C = DE
+O = Pelagicore AG
+OU = Developer Relations
+CN = Pelagicore PQ Developer CA
+emailAddress = info@pelagicore.com
+
+####################################################################
+[ dev_ca_req_extensions ]
+
+subjectKeyIdentifier= hash
+basicConstraints    = CA:FALSE
+keyUsage            = nonRepudiation, digitalSignature, keyEncipherment
+
+####################################################################
+[ dev_ca_extensions ]
+
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid:always, issuer
+basicConstraints = critical, CA:true
+keyUsage = keyCertSign, cRLSign
+
+####################################################################
+[ signing_policy ]
+countryName             = optional
+stateOrProvinceName     = optional
+localityName            = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+####################################################################
+[ signing_req ]
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid,issuer
+
+basicConstraints = CA:FALSE
+keyUsage = nonRepudiation, digitalSignature, keyEncipherment, decipherOnly

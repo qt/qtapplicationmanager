@@ -72,8 +72,10 @@ static QT_AM_LIBCRYPTO_FUNCTION(ERR_clear_error, void(*)());
 static QT_AM_LIBCRYPTO_FUNCTION(ERR_get_error_all, unsigned long(*)(const char **, int *, const char **, const char **, int *), 4|64 /*ERR_R_INTERNAL_ERROR*/);
 static QT_AM_LIBCRYPTO_FUNCTION(ERR_reason_error_string, const char *(*)(unsigned long), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(EVP_PKEY_free, void(*)(EVP_PKEY *));
+static QT_AM_LIBCRYPTO_FUNCTION(EVP_PKEY_get_base_id, int(*)(const EVP_PKEY *), 0);
 static QT_AM_LIBCRYPTO_FUNCTION(EVP_sha1, const EVP_MD *(*)(), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(EVP_sha256, const EVP_MD *(*)(), nullptr);
+static QT_AM_LIBCRYPTO_FUNCTION(EVP_sha512, const EVP_MD *(*)(), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(GENERAL_NAME_free, void (*)(GENERAL_NAME *));
 static QT_AM_LIBCRYPTO_FUNCTION(GENERAL_NAME_get0_value, void *(*)(const GENERAL_NAME *, int *), 0);
 static QT_AM_LIBCRYPTO_FUNCTION(OBJ_obj2txt, int(*)(char *, int, const ASN1_OBJECT *, int), -1);
@@ -393,7 +395,13 @@ QByteArray SignaturePrivate::create(const QByteArray &signingCertificatePkcs12,
         if (!cms)
             throw OpenSslException("Could not create the CMS signature");
 
-        if (!am_CMS_add1_signer(cms.get(), signCert.get(), signKey.get(), am_EVP_sha256(), 0))
+        // SHA-256 for RSA and EC keys, SHA-512 for all others: RFC 9882 lists SHA-256 as
+        // suitable for ML-DSA-44 only, SHA-512 for all ML-DSA parameter sets
+        const int keyType = am_EVP_PKEY_get_base_id(signKey.get());
+        const bool isRsaOrEc = (keyType == 6 /*EVP_PKEY_RSA*/) || (keyType == 408 /*EVP_PKEY_EC*/);
+        const EVP_MD *digest = isRsaOrEc ? am_EVP_sha256() : am_EVP_sha512();
+
+        if (!am_CMS_add1_signer(cms.get(), signCert.get(), signKey.get(), digest, 0))
             throw OpenSslException("Could not add the signer to the CMS signature");
 
         if (!am_CMS_final(cms.get(), bioHash.get(), nullptr, 0x80 /*CMS_BINARY*/))

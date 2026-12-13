@@ -26,11 +26,12 @@ if [ $FORCE -eq 1 ]; then
     for i in root dev store other; do
         rm -rf $i-ca $i-certs
     done
+    rm -rf pq-root-ca pq-dev-ca pq-dev-certs
 fi
 
 # Leaf certs are always regenerated - cheap, and the user typically edits a leaf
 # cnf and re-runs the script. unique_subject=no in the CA cnfs allows re-signing.
-for i in dev store other; do
+for i in dev store other pq-dev; do
     rm -rf $i-certs
 done
 
@@ -191,6 +192,41 @@ runSSL req -config openssl-other.cnf -newkey rsa:2048 -nodes -keyout other-certs
 runSSL ca -batch -config openssl-other-ca.cnf -policy signing_policy -extensions signing_req -out other-certs/other.crt -infiles other-certs/other.csr
 # this one includes the other-ca.crt root CA on purpose
 runSSL pkcs12 -export -out other-certs/other.p12 -password pass:password -inkey other-certs/other-priv.key -nodes -certfile other-ca/other-ca.crt -in other-certs/other.crt -name "Other Certificate"
+
+# The ML-DSA hierarchy needs OpenSSL >= 3.5
+SSL_MAJOR=${SSL_VERSION%%.*}
+SSL_MINOR=${SSL_VERSION#*.}
+SSL_MINOR=${SSL_MINOR%%.*}
+if [[ "$SSL_VERSION" == LibreSSL* ]] || [ "$SSL_MAJOR" -lt 3 ] 2>/dev/null || { [ "$SSL_MAJOR" -eq 3 ] && [ "$SSL_MINOR" -lt 5 ]; } 2>/dev/null; then
+    info "Skipping the ML-DSA test certificates: OpenSSL $SSL_VERSION is older than 3.5"
+else
+    for i in pq-root pq-dev; do
+        if [ ! -d $i-ca ]; then
+            mkdir -p $i-ca/new-certs
+            touch $i-ca/index.txt
+            echo '01' > $i-ca/serial.txt
+            echo '01' > $i-ca/crlnumber.txt
+        fi
+        echo 'unique_subject = no' > $i-ca/index.txt.attr
+    done
+    mkdir pq-dev-certs
+
+    if [ ! -f pq-root-ca/pq-root-ca.crt ]; then
+        info "Generating the ML-DSA-65 root CA"
+        runSSL req -config openssl-pq-root-ca.cnf -x509 -new -days 3650 -newkey ML-DSA-65 -nodes -keyout pq-root-ca/pq-root-ca-priv.key -out pq-root-ca/pq-root-ca.crt
+    fi
+
+    if [ ! -f pq-dev-ca/pq-dev-ca.crt ]; then
+        info "Generating the ML-DSA-65 developer sub-CA"
+        runSSL req -config openssl-pq-dev-ca.cnf -newkey ML-DSA-65 -nodes -keyout pq-dev-ca/pq-dev-ca-priv.key -out pq-dev-ca/pq-dev-ca.csr
+        runSSL ca -batch -config openssl-pq-root-ca.cnf -policy signing_policy -extensions root_ca_extensions -out pq-dev-ca/pq-dev-ca.crt -infiles pq-dev-ca/pq-dev-ca.csr
+    fi
+
+    info "Generating, signing and exporting the ML-DSA-65 developer certificate"
+    runSSL req -config openssl-dev-1.cnf -newkey ML-DSA-65 -nodes -keyout pq-dev-certs/dev-mldsa65-priv.key -out pq-dev-certs/dev-mldsa65.csr
+    runSSL ca -batch -config openssl-pq-dev-ca.cnf -policy signing_policy -extensions signing_req -out pq-dev-certs/dev-mldsa65.crt -infiles pq-dev-certs/dev-mldsa65.csr
+    runSSL pkcs12 -export -out pq-dev-certs/dev-mldsa65.p12 -password pass:password -inkey pq-dev-certs/dev-mldsa65-priv.key -nodes -in pq-dev-certs/dev-mldsa65.crt -name "ML-DSA-65 Developer Certificate"
+fi
 
 info "Exporting all CRLs"
 for i in root dev store other; do

@@ -44,3 +44,6 @@ openssl cms -sign -signer $certdir/dev-certs/dev-1.crt -md sha256 -binary -outfo
             -in <(echo "p7Hash" | base64 - | tr -d '\n') \
             -inkey $certdir/dev-certs/dev-1-priv.key -certfile $certdir/dev-ca/dev-ca.crt \
             -out signature-embedded-intermediate.p7
+openssl cms -sign -signer $certdir/dev-certs/dev-1.crt -md sha256 -binary -nodetach -outform DER \
+            -in <(echo "p7Hash" | base64 - | tr -d '\n') \
+            -inkey $certdir/dev-certs/dev-1-priv.key -out signature-attached.p7

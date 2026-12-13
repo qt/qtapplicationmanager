@@ -43,6 +43,7 @@ class LibCryptoFunctionBase
 {
 public:
     static void initialize();
+    static bool hasCms();
 
 protected:
     LibCryptoFunctionBase(const char *symbol);
@@ -56,6 +57,7 @@ private:
 
     static QLibrary *s_library;
     static bool s_isMacOSLibreSSL;
+    static bool s_hasCms;
 
     const char *m_symbol;
     bool m_tried = false;

@@ -39,11 +39,18 @@ static QT_AM_LIBCRYPTO_FUNCTION(ASN1_STRING_length, int (*)(const void *), 0);
 
 QLibrary *LibCryptoFunctionBase::s_library = nullptr;
 bool LibCryptoFunctionBase::s_isMacOSLibreSSL = false;
+bool LibCryptoFunctionBase::s_hasCms = false;
 
 void LibCryptoFunctionBase::initialize()
 {
     static std::once_flag once;
     std::call_once(once, &LibCryptoFunctionBase::loadLibCrypto);
+}
+
+bool LibCryptoFunctionBase::hasCms()
+{
+    initialize();
+    return s_hasCms;
 }
 
 void LibCryptoFunctionBase::loadLibCrypto()
@@ -100,6 +107,8 @@ void LibCryptoFunctionBase::loadLibCrypto()
                                         nullptr)) {
                 throw Exception("Failed to initialize libcrypto");
             }
+            // resolved directly: a missing symbol is not an error here (no-cms builds)
+            s_hasCms = (s_library->resolve("CMS_verify") != nullptr);
             return;
 
         } else if (version == LibreSslVersion) {

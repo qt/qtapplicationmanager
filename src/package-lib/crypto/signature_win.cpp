@@ -284,7 +284,7 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
                                                        const QByteArrayList &trustedCertsData)
 {
     PCCERT_CONTEXT signerCert = nullptr;
-    HCERTSTORE msgCertStore = nullptr;
+    PCCERT_CONTEXT chainSignerCert = nullptr;
     HCERTSTORE rootCertStore = nullptr;
     HCERTCHAINENGINE certChainEngine = nullptr;
     PCCERT_CHAIN_CONTEXT chainContext = nullptr;
@@ -300,8 +300,8 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
             ::CertFreeCertificateChainEngine(certChainEngine);
         if (rootCertStore)
             ::CertCloseStore(rootCertStore, CERT_CLOSE_STORE_FORCE_FLAG);
-        if (msgCertStore)
-            ::CertCloseStore(msgCertStore, CERT_CLOSE_STORE_FORCE_FLAG);
+        if (chainSignerCert)
+            ::CertFreeCertificateContext(chainSignerCert);
         if (signerCert)
             ::CertFreeCertificateContext(signerCert);
     });
@@ -324,11 +324,12 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
     if (!signerCert)
         throw WinCryptException("Failed to verify signature: no signer certificate");
 
-    msgCertStore = ::CryptGetMessageCertificates(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, 0, 0,
-                                                 (const BYTE *) signaturePkcs7.constData(),
-                                                 signaturePkcs7.size());
-    if (!msgCertStore)
-        throw WinCryptException("Could not retrieve certificates from signature");
+    // standalone copy: signerCert's store would let embedded certificates complete the chain
+    chainSignerCert = ::CertCreateCertificateContext(X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
+                                                     signerCert->pbCertEncoded,
+                                                     signerCert->cbCertEncoded);
+    if (!chainSignerCert)
+        throw WinCryptException("Could not copy the signer certificate for chain verification");
 
     rootCertStore = ::CertOpenStore(CERT_STORE_PROV_MEMORY, X509_ASN_ENCODING | PKCS_7_ASN_ENCODING,
                                     0, 0, nullptr);
@@ -385,11 +386,11 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
     CERT_CHAIN_PARA chainParams;
     memset(&chainParams, 0, sizeof(chainParams));
     chainParams.cbSize = sizeof(chainParams);
-    DWORD verificationFlags = 0;
+    DWORD verificationFlags = CERT_CHAIN_DISABLE_AIA;
     if (hasCRLs)
         verificationFlags |= (CERT_CHAIN_REVOCATION_CHECK_CACHE_ONLY | CERT_CHAIN_REVOCATION_CHECK_CHAIN);
 
-    if (!::CertGetCertificateChain(certChainEngine, signerCert, nullptr, msgCertStore,
+    if (!::CertGetCertificateChain(certChainEngine, chainSignerCert, nullptr, nullptr,
                                    &chainParams, verificationFlags, nullptr,
                                    &chainContext)) {
         throw WinCryptException("Could not verify certificate chain");
@@ -402,7 +403,7 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
 
     if ((chainContext->cChain != 1) || (chainContext->rgpChain[0]->cElement < 2))
         throw Exception("Invalid verification chain");
-    if (chainContext->rgpChain[0]->rgpElement[0]->pCertContext != signerCert)
+    if (chainContext->rgpChain[0]->rgpElement[0]->pCertContext != chainSignerCert)
         throw Exception("Invalid verification chain: does not contain signer certificate");
 
     // Parse all certificates in the verification chain
@@ -413,6 +414,17 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
         PCCERT_CONTEXT chainCert = chainContext->rgpChain[0]->rgpElement[i]->pCertContext;
         if (!chainCert)
             throw Exception("Invalid certificate at position %1 in the verification chain").arg(i);
+
+        // the chain engine also searches the system stores for intermediates
+        if (i >= 1) {
+            PCCERT_CONTEXT trustedCert = ::CertFindCertificateInStore(rootCertStore,
+                    X509_ASN_ENCODING | PKCS_7_ASN_ENCODING, 0, CERT_FIND_EXISTING, chainCert, nullptr);
+            if (!trustedCert) {
+                throw Exception("Certificate at position %1 in the verification chain is not part of the chain of trust")
+                    .arg(i);
+            }
+            ::CertFreeCertificateContext(trustedCert);
+        }
 
         try {
             const auto c = CertificateParser::parseCertContext(chainCert);

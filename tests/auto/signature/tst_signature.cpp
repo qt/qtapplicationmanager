@@ -27,6 +27,7 @@ private Q_SLOTS:
     void crossPlatform_data();
     void crossPlatform();
     void noEmbeddedIntermediates();
+    void noAttachedContent();
     void certificateData();
     void createSignature_data();
     void createSignature();
@@ -290,6 +291,17 @@ void tst_Signature::noEmbeddedIntermediates()
     Signature s(m_p7Hash);
     AM_VERIFY_THROWS_EXCEPTION(u"Failed to verify", s.verify(sig, { rootOnly }));
     QVERIFY_THROWS_NO_EXCEPTION(s.verify(sig, { rootAndDevCa }));
+}
+
+void tst_Signature::noAttachedContent()
+{
+    QFile f(u":/signature-attached.p7"_s);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray sig = f.readAll();
+    QVERIFY(!sig.isEmpty());
+
+    Signature s(m_p7Hash);
+    AM_VERIFY_THROWS_EXCEPTION(u"Failed to verify", s.verify(sig, m_verifyingPEM));
 }
 
 void tst_Signature::certificateData()

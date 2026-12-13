@@ -26,6 +26,7 @@ private Q_SLOTS:
     void basicCheck();
     void crossPlatform_data();
     void crossPlatform();
+    void noEmbeddedIntermediates();
     void certificateData();
     void createSignature_data();
     void createSignature();
@@ -268,6 +269,27 @@ void tst_Signature::crossPlatform()
 
     Signature s(m_p7Hash);
     QVERIFY_THROWS_NO_EXCEPTION(s.verify(sig, m_verifyingPEM));
+}
+
+void tst_Signature::noEmbeddedIntermediates()
+{
+    // the signature embeds the dev CA: it must not be used to complete the chain
+    QFile f(u":/signature-embedded-intermediate.p7"_s);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray sig = f.readAll();
+    QVERIFY(!sig.isEmpty());
+
+    QFile v(u":/verifying.crt"_s);
+    QVERIFY(v.open(QIODevice::ReadOnly));
+    const QByteArray rootAndDevCa = v.readAll();
+    const QByteArray endMarker = "-----END CERTIFICATE-----";
+    const qsizetype split = rootAndDevCa.indexOf(endMarker);
+    QVERIFY(split > 0);
+    const QByteArray rootOnly = rootAndDevCa.left(split + endMarker.size()) + '\n';
+
+    Signature s(m_p7Hash);
+    AM_VERIFY_THROWS_EXCEPTION(u"Failed to verify", s.verify(sig, { rootOnly }));
+    QVERIFY_THROWS_NO_EXCEPTION(s.verify(sig, { rootAndDevCa }));
 }
 
 void tst_Signature::certificateData()

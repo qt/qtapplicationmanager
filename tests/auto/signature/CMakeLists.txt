@@ -18,6 +18,7 @@ qt_internal_add_test(tst_signature
         signature-securityframework.p7
         signature-wincrypt.p7
         signature-legacy-sha1.p7
+        signature-embedded-intermediate.p7
         signing-no-key.p12
         signing.p12
         signing-narrow.p12

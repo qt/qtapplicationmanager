@@ -40,3 +40,7 @@ openssl x509 -in $certdir/dev-ca/dev-ca.crt -noout -fingerprint -sha256 >>dev-ca
 openssl cms -sign -signer $certdir/dev-certs/dev-1.crt -md sha1 -binary -outform DER \
             -in <(echo "p7Hash" | base64 - | tr -d '\n') \
             -inkey $certdir/dev-certs/dev-1-priv.key -out signature-legacy-sha1.p7
+openssl cms -sign -signer $certdir/dev-certs/dev-1.crt -md sha256 -binary -outform DER \
+            -in <(echo "p7Hash" | base64 - | tr -d '\n') \
+            -inkey $certdir/dev-certs/dev-1-priv.key -certfile $certdir/dev-ca/dev-ca.crt \
+            -out signature-embedded-intermediate.p7

@@ -26,6 +26,7 @@ struct ASN1_TIME;
 struct BIGNUM;
 struct BIO;
 struct BIO_METHOD;
+struct CMS_ContentInfo;
 struct EVP_CIPHER;
 struct EVP_MD;
 struct EVP_MD;
@@ -59,6 +60,13 @@ static QT_AM_LIBCRYPTO_FUNCTION(BIO_new_mem_buf, BIO *(*)(const void *, int), nu
 static QT_AM_LIBCRYPTO_FUNCTION(BIO_s_mem, BIO_METHOD *(*)(), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(BN_bn2hex, char *(*)(const BIGNUM *), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(BN_free, void(*)(BIGNUM *));
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_ContentInfo_free, void(*)(CMS_ContentInfo *));
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_add1_signer, void *(*)(CMS_ContentInfo *, X509 *, EVP_PKEY *, const EVP_MD *, unsigned int), nullptr);
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_final, int (*)(CMS_ContentInfo *, BIO *, BIO *, unsigned int), 0);
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_get0_signers, STACK_OF_X509_NOT_OWNING *(*)(CMS_ContentInfo *), nullptr);
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_is_detached, int (*)(CMS_ContentInfo *), -1);
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_sign, CMS_ContentInfo *(*)(X509 *, EVP_PKEY *, STACK_OF_X509 *, BIO *, unsigned int), nullptr);
+static QT_AM_LIBCRYPTO_FUNCTION(CMS_verify, int (*)(CMS_ContentInfo *, STACK_OF_X509 *, X509_STORE *, BIO *, BIO *, unsigned int), 0);
 static QT_AM_LIBCRYPTO_FUNCTION(CRYPTO_free, void(*)(void *, const char *, int));
 static QT_AM_LIBCRYPTO_FUNCTION(ERR_clear_error, void(*)());
 static QT_AM_LIBCRYPTO_FUNCTION(ERR_get_error_all, unsigned long(*)(const char **, int *, const char **, const char **, int *), 4|64 /*ERR_R_INTERNAL_ERROR*/);
@@ -114,9 +122,13 @@ static QT_AM_LIBCRYPTO_FUNCTION(X509_get_ext_d2i, void * (*)(const X509 *, int, 
 static QT_AM_LIBCRYPTO_FUNCTION(X509_get_issuer_name, X509_NAME *(*)(const X509 *), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(X509_get_subject_name, X509_NAME *(*)(const X509 *), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(X509_up_ref, int (*)(X509 *), 0);
+static QT_AM_LIBCRYPTO_FUNCTION(X509_STORE_CTX_set_default, int (*)(X509_STORE_CTX *, const char *), 0);
+static QT_AM_LIBCRYPTO_FUNCTION(X509_verify_cert, int (*)(X509_STORE_CTX *), 0);
 static QT_AM_LIBCRYPTO_FUNCTION(X509_verify_cert_error_string, const char *(*)(long n), nullptr);
+static QT_AM_LIBCRYPTO_FUNCTION(d2i_CMS_ContentInfo, CMS_ContentInfo *(*)(CMS_ContentInfo **, const unsigned char **, long), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(d2i_PKCS12, PKCS12 *(*)(PKCS12 **, const unsigned char **, long), nullptr);
 static QT_AM_LIBCRYPTO_FUNCTION(d2i_PKCS7, PKCS7 *(*)(PKCS7 **, const unsigned char **, long), nullptr);
+static QT_AM_LIBCRYPTO_FUNCTION(i2d_CMS_ContentInfo, int (*)(const CMS_ContentInfo *, unsigned char **), -1);
 static QT_AM_LIBCRYPTO_FUNCTION(i2d_PKCS7, int (*)(const PKCS7 *, unsigned char **), -1);
 
 // AXIVION ENABLE Qt-NonPodGlobalStatic
@@ -126,6 +138,8 @@ struct OpenSslDeleter {
     { am_BN_free(bn); }
     inline void operator()(BIO *bio)
     { am_BIO_free(bio); }
+    inline void operator()(CMS_ContentInfo *cms)
+    { am_CMS_ContentInfo_free(cms); }
     inline void operator()(EVP_PKEY *pkey)
     { am_EVP_PKEY_free(pkey); }
     inline void operator()(PKCS12 *pkcs12)
@@ -351,24 +365,48 @@ QByteArray SignaturePrivate::create(const QByteArray &signingCertificatePkcs12,
     if (!bioHash)
         throw OpenSslException("Could not create a BIO buffer for the hash");
 
-    OpenSslPointer<PKCS7> signature(am_PKCS7_sign(nullptr, nullptr, caCerts.get(),
-                                                  nullptr, 0x4000 /*PKCS7_PARTIAL*/ | 0x40 /*PKCS7_DETACHED*/));
-    if (!signature)
-        throw OpenSslException("Could not create the PKCS#7 signature");
+    if (!LibCryptoFunctionBase::hasCms()) {
+        // Legacy path for libcrypto without CMS (e.g. the LibreSSL 3.3 shipped with macOS)
+        OpenSslPointer<PKCS7> signature(am_PKCS7_sign(nullptr, nullptr, caCerts.get(), nullptr,
+                                                      0x4000 /*PKCS7_PARTIAL*/ | 0x40 /*PKCS7_DETACHED*/));
+        if (!signature)
+            throw OpenSslException("Could not create the PKCS#7 signature");
 
-    if (!am_PKCS7_sign_add_signer(signature.get(), signCert.get(), signKey.get(), am_EVP_sha256(), 0))
-        throw OpenSslException("Could not add the signer to the PKCS#7 signature");
+        if (!am_PKCS7_sign_add_signer(signature.get(), signCert.get(), signKey.get(), am_EVP_sha256(), 0))
+            throw OpenSslException("Could not add the signer to the PKCS#7 signature");
 
-    if (!am_PKCS7_final(signature.get(), bioHash.get(), 0x80 /*PKCS7_BINARY*/))
-        throw OpenSslException("Could not add the data to the PKCS#7 signature");
+        if (!am_PKCS7_final(signature.get(), bioHash.get(), 0x80 /*PKCS7_BINARY*/))
+            throw OpenSslException("Could not add the data to the PKCS#7 signature");
 
-    unsigned char *signatureDataRaw = nullptr;
-    int signatureSize = am_i2d_PKCS7(signature.get(), &signatureDataRaw);
-    if ((signatureSize < 0) || !signatureDataRaw)
-        throw OpenSslException("Could not write the PKCS#7 signature to memory");
-    OpenSslPointer<unsigned char> signatureData { signatureDataRaw };
+        unsigned char *signatureDataRaw = nullptr;
+        int signatureSize = am_i2d_PKCS7(signature.get(), &signatureDataRaw);
+        if ((signatureSize < 0) || !signatureDataRaw)
+            throw OpenSslException("Could not write the PKCS#7 signature to memory");
+        OpenSslPointer<unsigned char> signatureData { signatureDataRaw };
 
-    return QByteArrayView(signatureDataRaw, signatureSize).toByteArray();
+        return QByteArrayView(signatureDataRaw, signatureSize).toByteArray();
+    } else {
+        // CMS also supports key types that PKCS7 cannot sign with (e.g. ML-DSA)
+        OpenSslPointer<CMS_ContentInfo> cms(am_CMS_sign(nullptr, nullptr, caCerts.get(), nullptr,
+                                                        0x4000 /*CMS_PARTIAL*/ | 0x40 /*CMS_DETACHED*/
+                                                            | 0x80 /*CMS_BINARY*/));
+        if (!cms)
+            throw OpenSslException("Could not create the CMS signature");
+
+        if (!am_CMS_add1_signer(cms.get(), signCert.get(), signKey.get(), am_EVP_sha256(), 0))
+            throw OpenSslException("Could not add the signer to the CMS signature");
+
+        if (!am_CMS_final(cms.get(), bioHash.get(), nullptr, 0x80 /*CMS_BINARY*/))
+            throw OpenSslException("Could not add the data to the CMS signature");
+
+        unsigned char *cmsDataRaw = nullptr;
+        int cmsSize = am_i2d_CMS_ContentInfo(cms.get(), &cmsDataRaw);
+        if ((cmsSize < 0) || !cmsDataRaw)
+            throw OpenSslException("Could not write the CMS signature to memory");
+        OpenSslPointer<unsigned char> cmsData { cmsDataRaw };
+
+        return QByteArrayView(cmsDataRaw, cmsSize).toByteArray();
+    }
 }
 
 Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signaturePkcs7,
@@ -385,9 +423,21 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
     });
 
     auto signatureData = reinterpret_cast<const unsigned char *>(signaturePkcs7.constData());
-    OpenSslPointer<PKCS7> signature(am_d2i_PKCS7(nullptr, &signatureData, signaturePkcs7.size()));
-    if (!signature)
-        throw OpenSslException("Could not read PKCS#7 data");
+    // CMS also supports key types that PKCS7 cannot verify (e.g. ML-DSA)
+    OpenSslPointer<PKCS7> signature;
+    OpenSslPointer<CMS_ContentInfo> cms;
+    if (!LibCryptoFunctionBase::hasCms()) {
+        signature.reset(am_d2i_PKCS7(nullptr, &signatureData, signaturePkcs7.size()));
+        if (!signature)
+            throw OpenSslException("Could not read PKCS#7 data");
+    } else {
+        cms.reset(am_d2i_CMS_ContentInfo(nullptr, &signatureData, signaturePkcs7.size()));
+        if (!cms)
+            throw OpenSslException("Could not read CMS data");
+        // the equivalent of PKCS7_NO_DUAL_CONTENT
+        if (am_CMS_is_detached(cms.get()) != 1)
+            throw Exception("Failed to verify signature: the CMS data contains embedded content");
+    }
 
     OpenSslPointer<BIO> bioHash(am_BIO_new_mem_buf(hash.constData(), hash.size()));
     if (!bioHash)
@@ -477,17 +527,48 @@ Signature::VerificationResult SignaturePrivate::verify(const QByteArray &signatu
         return ok;
     });
 
-    if (am_PKCS7_verify(signature.get(), nullptr, trustedStore.get(), bioHash.get(), nullptr,
-                        0x10000 /*PKCS7_NO_DUAL_CONTENT*/ | 0x8 /*PKCS7_NOCHAIN*/) == 0) {
-        if (!verificationError.isEmpty())
-            throw Exception("Failed to verify signature: %1").arg(verificationError);
-        else
-            throw OpenSslException("Failed to verify signature");
-    }
+    if (!LibCryptoFunctionBase::hasCms()) {
+        if (am_PKCS7_verify(signature.get(), nullptr, trustedStore.get(), bioHash.get(), nullptr,
+                            0x10000 /*PKCS7_NO_DUAL_CONTENT*/ | 0x8 /*PKCS7_NOCHAIN*/) == 0) {
+            if (!verificationError.isEmpty())
+                throw Exception("Failed to verify signature: %1").arg(verificationError);
+            else
+                throw OpenSslException("Failed to verify signature");
+        }
 
-    OpenSslPointer<STACK_OF_X509_NOT_OWNING> signers { am_PKCS7_get0_signers(signature.get(), nullptr, 0x08 /*PKCS7_NOCHAIN*/) };
-    if (!signers || am_OPENSSL_sk_num(reinterpret_cast<OPENSSL_STACK *>(signers.get())) != 1)
-        throw Exception("The PKCS#7 signature does not contain exactly one signer");
+        OpenSslPointer<STACK_OF_X509_NOT_OWNING> signers { am_PKCS7_get0_signers(signature.get(), nullptr, 0x08 /*PKCS7_NOCHAIN*/) };
+        if (!signers || am_OPENSSL_sk_num(reinterpret_cast<OPENSSL_STACK *>(signers.get())) != 1)
+            throw Exception("The PKCS#7 signature does not contain exactly one signer");
+    } else {
+        // CMS_verify always uses the embedded certificates to build the chain (there is no
+        // equivalent of PKCS7_NOCHAIN), so only check the signature and the content here...
+        if (am_CMS_verify(cms.get(), nullptr, trustedStore.get(), bioHash.get(), nullptr,
+                          0x20 /*CMS_NO_SIGNER_CERT_VERIFY*/ | 0x80 /*CMS_BINARY*/) == 0) {
+            throw OpenSslException("Failed to verify signature (CMS content)");
+        }
+
+        OpenSslPointer<STACK_OF_X509_NOT_OWNING> cmsSigners { am_CMS_get0_signers(cms.get()) };
+        if (!cmsSigners || (am_OPENSSL_sk_num(reinterpret_cast<OPENSSL_STACK *>(cmsSigners.get())) != 1))
+            throw Exception("The CMS signature does not contain exactly one signer");
+        auto signerCert = static_cast<X509 *>(am_OPENSSL_sk_value(reinterpret_cast<OPENSSL_STACK *>(cmsSigners.get()), 0));
+        if (!signerCert)
+            throw Exception("Could not get the signer certificate from the CMS signature");
+
+        // ...and then verify the signer's chain against the trusted certificates only
+        OpenSslPointer<X509_STORE_CTX> storeCtx(am_X509_STORE_CTX_new());
+        if (!storeCtx)
+            throw OpenSslException("Could not create a X509 certificate store context");
+        if (!am_X509_STORE_CTX_init(storeCtx.get(), trustedStore.get(), signerCert, nullptr))
+            throw OpenSslException("Could not initialize the X509 certificate store context");
+        if (!am_X509_STORE_CTX_set_default(storeCtx.get(), "smime_sign"))
+            throw OpenSslException("Could not set the verification purpose on the X509 certificate store context");
+        if (am_X509_verify_cert(storeCtx.get()) <= 0) {
+            if (!verificationError.isEmpty())
+                throw Exception("Failed to verify signature (CMS signer chain): %1").arg(verificationError);
+            else
+                throw OpenSslException("Failed to verify signature (CMS signer chain)");
+        }
+    }
 
     // Use the captured verification chain
     if (verificationChain.isEmpty())

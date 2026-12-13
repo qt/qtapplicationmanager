@@ -47,3 +47,15 @@ openssl cms -sign -signer $certdir/dev-certs/dev-1.crt -md sha256 -binary -outfo
 openssl cms -sign -signer $certdir/dev-certs/dev-1.crt -md sha256 -binary -nodetach -outform DER \
             -in <(echo "p7Hash" | base64 - | tr -d '\n') \
             -inkey $certdir/dev-certs/dev-1-priv.key -out signature-attached.p7
+
+# ML-DSA-65 (needs OpenSSL >= 3.5 when the certificates were generated)
+if [ -f $certdir/pq-dev-certs/dev-mldsa65.p12 ]; then
+  cp $certdir/pq-dev-certs/dev-mldsa65.p12 signing-mldsa65.p12
+  cat $certdir/pq-root-ca/pq-root-ca.crt $certdir/pq-dev-ca/pq-dev-ca.crt >verifying-mldsa65.crt
+  # RFC 9882: SHA-256 is only suitable for ML-DSA-44
+  openssl cms -sign -signer $certdir/pq-dev-certs/dev-mldsa65.crt -md sha512 -binary -outform DER \
+              -in <(echo "p7Hash" | base64 - | tr -d '\n') \
+              -inkey $certdir/pq-dev-certs/dev-mldsa65-priv.key -out signature-mldsa65-openssl.p7
+else
+  echo "Skipping the ML-DSA test data: no ML-DSA test certificates were generated"
+fi

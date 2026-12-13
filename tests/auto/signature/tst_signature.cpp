@@ -9,6 +9,9 @@
 #include "global.h"
 #include "signature.h"
 #include "exception.h"
+#if !defined(Q_OS_WINDOWS)
+#  include "libcryptofunction.h"
+#endif
 
 using namespace Qt::StringLiterals;
 
@@ -26,6 +29,8 @@ private Q_SLOTS:
     void basicCheck();
     void crossPlatform_data();
     void crossPlatform();
+    void pqSignAndVerify();
+    void pqCrossVerify();
     void noEmbeddedIntermediates();
     void noAttachedContent();
     void certificateData();
@@ -59,6 +64,8 @@ private:
     QByteArray m_signingNoKeyP12;
     QByteArray m_signingPassword;
     QByteArrayList m_verifyingPEM;
+    QByteArray m_signingMldsa65P12;
+    QByteArrayList m_verifyingMldsa65PEM;
 
     QByteArray m_p7Hash;
     QString m_p7OpenSsl;
@@ -135,6 +142,16 @@ void tst_Signature::initTestCase()
     QVERIFY(v.open(QIODevice::ReadOnly));
     m_verifyingPEM << v.readAll();
     QVERIFY(!m_verifyingPEM.first().isEmpty());
+
+    QFile smd(u":/signing-mldsa65.p12"_s);
+    QVERIFY(smd.open(QIODevice::ReadOnly));
+    m_signingMldsa65P12 = smd.readAll();
+    QVERIFY(!m_signingMldsa65P12.isEmpty());
+
+    QFile vmd(u":/verifying-mldsa65.crt"_s);
+    QVERIFY(vmd.open(QIODevice::ReadOnly));
+    m_verifyingMldsa65PEM << vmd.readAll();
+    QVERIFY(!m_verifyingMldsa65PEM.first().isEmpty());
 
     QFile cai(u":/root-ca.info"_s);
     QVERIFY(cai.open(QIODevice::ReadOnly));
@@ -270,6 +287,62 @@ void tst_Signature::crossPlatform()
 
     Signature s(m_p7Hash);
     QVERIFY_THROWS_NO_EXCEPTION(s.verify(sig, m_verifyingPEM));
+}
+
+void tst_Signature::pqSignAndVerify()
+{
+    const QByteArray hash("foo");
+    Signature s(hash);
+    QByteArray sig;
+#if defined(Q_OS_WINDOWS)
+    // no way to tell whether this Windows build supports ML-DSA
+    try {
+        sig = s.create(m_signingMldsa65P12, m_signingPassword);
+    } catch (const Exception &e) {
+        QSKIP(qPrintable(u"ML-DSA is not supported: "_s + e.errorString()));
+    }
+#else
+    // also covers the macOS LibreSSL: version() is 0 there
+    if (LibCryptoFunctionBase::version() < 0x30500000L)
+        QSKIP("ML-DSA needs OpenSSL >= 3.5");
+    QVERIFY_THROWS_NO_EXCEPTION(sig = s.create(m_signingMldsa65P12, m_signingPassword));
+#endif
+    QVERIFY(!sig.isEmpty());
+
+    Signature::VerificationResult result;
+    QVERIFY_THROWS_NO_EXCEPTION(result = s.verify(sig, m_verifyingMldsa65PEM));
+    QVERIFY(result.isValid());
+    QVERIFY(result.signer().isValid());
+    QVERIFY(!result.issuers().isEmpty());
+    QVERIFY(result.issuers().constFirst().isValid());
+    QVERIFY(result.issuers().size() >= 2);
+
+    Signature other(hash + "bar");
+    AM_VERIFY_THROWS_EXCEPTION(u"Failed to verify", other.verify(sig, m_verifyingMldsa65PEM));
+    AM_VERIFY_THROWS_EXCEPTION(u"Failed to verify", s.verify(sig, m_verifyingPEM));
+}
+
+void tst_Signature::pqCrossVerify()
+{
+#if defined(Q_OS_WINDOWS)
+    // no way to tell whether this Windows build supports ML-DSA: probe by signing
+    try {
+        Signature("foo").create(m_signingMldsa65P12, m_signingPassword);
+    } catch (const Exception &e) {
+        QSKIP(qPrintable(u"ML-DSA is not supported: "_s + e.errorString()));
+    }
+#else
+    if (LibCryptoFunctionBase::version() < 0x30500000L)
+        QSKIP("ML-DSA needs OpenSSL >= 3.5");
+#endif
+
+    QFile f(u":/signature-mldsa65-openssl.p7"_s);
+    QVERIFY(f.open(QIODevice::ReadOnly));
+    const QByteArray sig = f.readAll();
+    QVERIFY(!sig.isEmpty());
+
+    Signature s(m_p7Hash);
+    QVERIFY_THROWS_NO_EXCEPTION(s.verify(sig, m_verifyingMldsa65PEM));
 }
 
 void tst_Signature::noEmbeddedIntermediates()

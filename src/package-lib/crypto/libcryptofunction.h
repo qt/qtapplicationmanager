@@ -44,6 +44,7 @@ class LibCryptoFunctionBase
 public:
     static void initialize();
     static bool hasCms();
+    Q_APPMANPACKAGE_EXPORT static unsigned long version(); // OpenSSL_version_num()
 
 protected:
     LibCryptoFunctionBase(const char *symbol);
@@ -58,6 +59,7 @@ private:
     static QLibrary *s_library;
     static bool s_isMacOSLibreSSL;
     static bool s_hasCms;
+    static unsigned long s_version;
 
     const char *m_symbol;
     bool m_tried = false;

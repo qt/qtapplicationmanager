@@ -59,12 +59,33 @@ qhp.QtApplicationManager.filterAttributes = QtApplicationManager $QT_VERSION
 qhp.QtApplicationManager.customFilters.QtApplicationManager.name = Qt Application Manager $QT_VERSION
 qhp.QtApplicationManager.customFilters.QtApplicationManager.filterAttributes = QtApplicationManager $QT_VERSION
 
-qhp.QtApplicationManager.subprojects = manual
+qhp.QtApplicationManager.subprojects = manual qmltypescommon qmltypessystemui qmltypesapplication classes
 qhp.QtApplicationManager.subprojects.manual.title = Qt Application Manager
-qhp.QtApplicationManager.subprojects.manual.indexTitle = Qt Application Manager
+qhp.QtApplicationManager.subprojects.manual.indexTitle = Qt Application Manager topics
 qhp.QtApplicationManager.subprojects.manual.type = manual
 
+qhp.QtApplicationManager.subprojects.qmltypescommon.title = QtApplicationManager QML Types
+qhp.QtApplicationManager.subprojects.qmltypescommon.indexTitle = Qt Application Manager QML types common to System UI and applications
+qhp.QtApplicationManager.subprojects.qmltypescommon.selectors = qmlmodule:QtApplicationManager
+qhp.QtApplicationManager.subprojects.qmltypescommon.sortPages = true
+
+qhp.QtApplicationManager.subprojects.qmltypessystemui.title = QtApplicationManager.SystemUI QML Types
+qhp.QtApplicationManager.subprojects.qmltypessystemui.indexTitle = Qt Application Manager System UI QML types
+qhp.QtApplicationManager.subprojects.qmltypessystemui.selectors = qmlmodule:QtApplicationManager.SystemUI
+qhp.QtApplicationManager.subprojects.qmltypessystemui.sortPages = true
+
+qhp.QtApplicationManager.subprojects.qmltypesapplication.title = QtApplicationManager.Application QML Types
+qhp.QtApplicationManager.subprojects.qmltypesapplication.indexTitle = Qt Application Manager Application QML types
+qhp.QtApplicationManager.subprojects.qmltypesapplication.selectors = qmlmodule:QtApplicationManager.Application
+qhp.QtApplicationManager.subprojects.qmltypesapplication.sortPages = true
+
+qhp.QtApplicationManager.subprojects.classes.title = C++ Plugin Interfaces
+qhp.QtApplicationManager.subprojects.classes.selectors = class
+qhp.QtApplicationManager.subprojects.classes.sortPages = true
+
 navigation.landingpage = "Qt Application Manager"
+navigation.toctitles = "Qt Application Manager topics"
+navigation.toctitles.inclusive = false
 buildversion = "Qt Application Manager $QT_VERSION"
 
 manifestmeta.filters                    =  appman applicationmanager qtapplicationmanager

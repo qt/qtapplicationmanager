@@ -1,0 +1,39 @@
+// Copyright (C) 2026 The Qt Company Ltd.
+// SPDX-License-Identifier: LicenseRef-Qt-Commercial OR GFDL-1.3-no-invariants-only
+
+/*!
+\page qtapplicationmanager-toc.html
+\title Qt Application Manager topics
+
+The following list has links to all the individual topics (HTML files)
+in the Qt Application Manager documentation.
+
+\list
+    \li \l{Introduction}
+    \li \l{Installation}
+    \li \l{Configuration}
+    \li \l{Troubleshooting}
+    \li \l{The System UI}
+    \li \l{Writing Applications}
+    \li \l{Manifest Definition}
+    \li \l{Package Installation}
+    \li \l{Development Mode}
+    \li \l{Logging and Debugging}
+    \li \l{Containers}
+        \generatelist qtappman-containers
+    \li \l{Intents}
+    \li \l{Watchdog}
+    \li \l{Using Qt Resources}
+    \li \l{Single-Process vs. Multi-Process Mode}
+    \li \l{System Integration}
+    \li \l{What's New}
+    \li \l{Qt Application Manager Tools}{Tools}
+        \generatelist qtappman-tools
+    \li \l{CMake Integration}
+        \generatelist cmake-macros-qtapplicationmanager
+    \li \l{YAML Syntax}
+    \li \l{Package Format}
+    \li \l{Qt Application Manager Examples}{Examples}
+        \generatelist applicationmanager-examples
+\endlist
+*/

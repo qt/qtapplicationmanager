@@ -1,5 +1,5 @@
 include($QT_INSTALL_DOCS/global/qt-module-defaults-online.qdocconf)
 include(../qtapplicationmanager-project.qdocconf)
 
-# Add an .html file with sidebar content, used in the online style
-HTML.stylesheets               += style/qt5-sidebar.html
+# TOC configuration for online sidebar
+HTML.stylesheets               += style/tree_config.xml

@@ -8,6 +8,7 @@
 \page manifest-old.html
 \keyword info.yaml metadata manifest format
 \title Manifest Definition (pre 5.14)
+\meta {toc}{nonessential}
 
 \note This page describes the old metadata format (\c am-application, version \c 1) that was used
       up until 5.14. For the current format, please see \l{Manifest Definition}{here}. The 5.14

@@ -1,4 +1,4 @@
-find_package(Qt6 COMPONENTS AppManApplicationPrivate)
+find_package(Qt6 REQUIRED COMPONENTS AppManApplicationPrivate)
 
 qt_add_executable(widgets main.cpp)
 

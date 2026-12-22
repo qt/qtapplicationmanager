@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(startup-plugin LANGUAGES CXX)
 
-find_package(Qt6 COMPONENTS Core AppManPluginInterfacesPrivate)
+find_package(Qt6 REQUIRED COMPONENTS Core AppManPluginInterfacesPrivate)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
